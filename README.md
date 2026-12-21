@@ -1,283 +1,515 @@
-# 🏦 FinGrievance Intelligence
+# FinGrievance Intelligence
 
-### Root-Cause Mining and Resolution Outcome Prediction from Consumer Complaint Narratives
+**Machine Learning for Consumer Complaint Analysis, Relief Outcome Prediction, and Exploratory Root-Cause Theme Discovery**
 
-![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
-![Jupyter](https://img.shields.io/badge/Jupyter-Notebook-F37626?logo=jupyter&logoColor=white)
-![Pandas](https://img.shields.io/badge/Pandas-Data%20Analysis-150458?logo=pandas&logoColor=white)
-![Status](https://img.shields.io/badge/Status-EDA%20Phase-yellow)
+[![Python](https://img.shields.io/badge/Python-3.x-blue.svg)](https://www.python.org/)
+[![Jupyter](https://img.shields.io/badge/Notebook-Jupyter-orange.svg)](https://jupyter.org/)
+[![Status](https://img.shields.io/badge/Project-Research%20%26%20Development-informational.svg)]()
 
----
+FinGrievance Intelligence is an end-to-end data analytics and machine learning project built using the **Consumer Financial Protection Bureau (CFPB) Consumer Complaint Database**. It explores consumer financial complaints, prepares the data for analysis, predicts whether a complaint receives monetary or non-monetary relief, and groups similar issue/sub-issue labels into exploratory themes.
 
-## 📑 Table of Contents
-
-1. [Industry](#-industry)
-2. [Problem Statement](#-problem-statement)
-3. [Proposed Solution](#-proposed-solution)
-4. [Dataset](#-dataset)
-5. [Tools & Technologies](#-tools--technologies)
-6. [Project Workflow](#-project-workflow)
-7. [Data Analysis & Visualization](#-data-analysis--visualization)
-8. [Key Insights](#-key-insights)
-9. [Recommendations](#-recommendations)
-10. [Visualization Screenshots](#visualization-screenshots)
-11. [Project Folder Structure](#-project-folder-structure)
-12. [Author](#-author)
+> **Implementation note:** The current notebook uses structured complaint fields, including `Issue` and `Sub-issue`. It does **not** use free-text consumer complaint narratives. The discovered themes are therefore exploratory groupings of CFPB issue labels, not verified real-world root causes.
 
 ---
 
-## 🏭 Industry
+## Table of Contents
 
-**US consumer credit cards (retail banking and consumer lending).**
-Product in scope: Credit card (CFPB Consumer Complaint Database, complaints with a narrative).
-Companies in focus: Capital One, JPMorgan Chase, Bank of America, Wells Fargo, Citi, Synchrony and Discover *(to be confirmed from the data)*.
-
----
-
-## ❗ Problem Statement
-
-Credit card issuers receive thousands of consumer complaints every month, mostly as free-text narratives filed under broad Issue labels such as *"Problem with a purchase shown on your statement"* or *"Fees or interest"*. These labels show **where** a complaint belongs, not **why** it happened. A single label can cover unauthorized charges, a merchant dispute, a rewards error, an unexpected interest charge or a closed account.
-
-Issuers such as Capital One, JPMorgan Chase, Bank of America and Synchrony handle similar problems, yet the same root cause can end in monetary relief, non-monetary relief or only an explanation. There is no evidence-based way to check how consistent those outcomes are, and new problems such as a fraud pattern or an app change appear in narratives before they appear in category counts.
-
----
-
-## 💡 Proposed Solution
-
-An end-to-end NLP system on the credit card complaints in the CFPB database that:
-
-1. Cleans and structures the narratives
-2. Discovers root-cause themes with embedding-based topic modeling and tracks them over time
-3. Predicts the expected relief probability of each complaint from its narrative using a time-based split
-4. Computes a company-level **Relief Gap Score** (observed minus expected relief per company and root cause)
-5. Explains predictions with SHAP and presents results in a dashboard
-
-> 📌 **Current stage:** Steps 1 (data cleaning) and exploratory data analysis are completed in this repository. Steps 2–5 are planned future work.
+- [Project Overview](#project-overview)
+- [Problem Statement](#problem-statement)
+- [Objectives](#objectives)
+- [Dataset](#dataset)
+- [Technology Stack](#technology-stack)
+- [Implemented Workflow](#implemented-workflow)
+- [Data Preparation and Exploratory Analysis](#data-preparation-and-exploratory-analysis)
+- [Machine Learning Approach](#machine-learning-approach)
+- [Model Evaluation](#model-evaluation)
+- [Exploratory Theme Discovery](#exploratory-theme-discovery)
+- [Explainability](#explainability)
+- [How to Run](#how-to-run)
+- [Repository Structure](#repository-structure)
+- [Limitations and Considerations](#limitations-and-considerations)
+- [Future Enhancements](#future-enhancements)
+- [Author](#author)
 
 ---
 
-## 📦 Dataset
+## Project Overview
 
-| Item | Detail |
+Consumer financial complaint records contain information about financial products, reported issues, companies, submission channels, locations, and company responses. Analyzing these records can help identify complaint patterns and understand how response outcomes vary across complaint characteristics.
+
+This project implements a reproducible workflow covering:
+
+1. Data loading, validation, and cleaning.
+2. Exploratory data analysis (EDA) and visualization.
+3. Creation of a binary relief outcome target.
+4. Training and evaluation of multiple classification models.
+5. Model selection using cross-validated Precision-Recall AUC (PR-AUC).
+6. SHAP-based model interpretation.
+7. TF-IDF and K-Means analysis of issue/sub-issue labels.
+8. Prediction for a new complaint using the trained models.
+
+The notebook currently analyzes the broader consumer financial complaints dataset across multiple financial products; it is not restricted to credit-card complaints.
+
+## Problem Statement
+
+Financial institutions receive complaints about products and services such as debt collection, credit cards, checking and savings accounts, mortgages, and loans. Complaint categories provide a useful classification, but they do not by themselves explain patterns in company response outcomes.
+
+The project addresses the following analytical questions:
+
+- Which financial products and complaint issues account for the largest complaint volumes?
+- How do complaint characteristics relate to whether a company response includes relief?
+- Can structured complaint attributes be used to estimate the probability of a relief outcome?
+- Can similar issue and sub-issue labels be grouped into broader exploratory themes?
+
+The model identifies statistical patterns in historical records. It does not establish that a company or complaint characteristic causes a particular outcome.
+
+## Objectives
+
+- Acquire and inspect consumer financial complaint data.
+- Validate complaint identifiers and assess data quality.
+- Handle missing values and standardize text, dates, and column names.
+- Perform descriptive analysis and create visualizations.
+- Engineer date-based features for modelling.
+- Define a binary target for relief versus no relief.
+- Train and compare classification algorithms.
+- Evaluate performance with metrics suitable for an imbalanced target.
+- Explain model predictions using SHAP.
+- Explore issue/sub-issue groupings using TF-IDF and K-Means.
+- Demonstrate predictions for a new complaint record.
+
+## Dataset
+
+| Attribute | Description |
 |---|---|
-| **Dataset Name** | CFPB Consumer Complaint Database (Consumer Financial Complaints) |
-| **Source** | [Consumer Financial Protection Bureau](https://www.consumerfinance.gov/data-research/consumer-complaints/) |
-| **Download Link** | <https://files.consumerfinance.gov/ccdb/complaints.csv.zip> |
-| **Update Frequency** | Daily |
-| **Files** | Raw dataset and cleaned dataset (see folder structure) |
+| Dataset | CFPB Consumer Complaint Database |
+| Publisher | Consumer Financial Protection Bureau (CFPB) |
+| Source | [CFPB Consumer Complaint Database](https://www.consumerfinance.gov/data-research/consumer-complaints/) |
+| Download | [Download complaint data (CSV ZIP)](https://files.consumerfinance.gov/ccdb/complaints.csv.zip) |
+| Format used | CSV |
+| Records loaded in the notebook | 47,053 |
+| Original columns | 15 |
+| Records used for classification | 39,925 |
+| Modelling features | 11 |
 
----
+The notebook was run using a local CSV file. The 47,053-record count describes the dataset snapshot used in that run; the CFPB publishes updated data, so a newly downloaded dataset may produce different counts and results.
 
-## 🛠 Tools & Technologies
+### Target Variable
+
+The notebook creates `relief_flag` from `Company response to consumer`:
+
+| Company response category | Target |
+|---|---:|
+| Closed with monetary relief | 1 — Relief |
+| Closed with non-monetary relief | 1 — Relief |
+| Closed with explanation | 0 — No Relief |
+
+Records marked `In progress` and `Untimely response` are excluded from the classification dataset. The notebook maps the response categories explicitly rather than relying on partial text matching.
+
+### Target Distribution
+
+Of the 39,925 records used for modelling:
+
+| Class | Records | Share |
+|---|---:|---:|
+| No Relief | 30,599 | 76.64% |
+| Relief | 9,326 | 23.36% |
+
+Because the target classes are imbalanced, accuracy is not used as the only measure of model quality.
+
+## Technology Stack
+
+### Language and development environment
 
 - Python
 - Jupyter Notebook
+
+### Data analysis and visualization
+
 - NumPy
 - Pandas
 - Matplotlib
 - Seaborn
 
----
+### Machine learning and preprocessing
 
-## 🔄 Project Workflow
+- Scikit-learn
+- XGBoost
+- Joblib
 
-**Industry Selection → Problem Identification → Dataset Collection → Data Cleaning → Data Transformation → Data Analysis → Data Visualization → Insights → Recommendations**
+### Model explainability
 
-| Stage | Work done in this project |
+- SHAP
+
+### Text analysis
+
+- Scikit-learn TF-IDF Vectorizer
+- K-Means clustering
+
+The notebook contains an optional XGBoost dependency check. Install XGBoost if you want to run that model section.
+
+## Implemented Workflow
+
+```text
+Dataset Acquisition
+        |
+        v
+Data Loading and Inspection
+        |
+        v
+Data Quality Assessment
+        |
+        v
+Data Cleaning and Preprocessing
+        |
+        v
+Exploratory Data Analysis
+        |
+        v
+Feature Engineering
+        |
+        v
+Target Variable Construction
+        |
+        v
+Stratified Train-Test Split
+        |
+        v
+Class Imbalance Handling
+        |
+        v
+Model Training and Cross-Validation
+        |
+        v
+Model Evaluation and Comparison
+        |
+        +----------------------+
+        |                      |
+        v                      v
+SHAP Explainability     TF-IDF and K-Means
+        |                      |
+        +----------+-----------+
+                   |
+                   v
+        New Complaint Prediction
+                   |
+                   v
+          Save Model and Results
+```
+
+## Data Preparation and Exploratory Analysis
+
+The notebook performs the following data preparation tasks:
+
+- Loads the complaint CSV and inspects its dimensions, columns, data types, and descriptive statistics.
+- Checks missing values and duplicate records.
+- Standardizes column names to lowercase `snake_case`.
+- Converts complaint date fields to datetime values.
+- Cleans text fields and standardizes state values.
+- Validates complaint IDs.
+- Handles missing values in fields such as `sub_issue`, `company_public_response`, `state`, `zip_code`, and `tags`.
+- Engineers `response_days` for exploratory response-time analysis.
+- Performs a final data-quality check.
+
+### Data Quality Results
+
+| Check | Result |
+|---|---:|
+| Records after cleaning | 47,053 |
+| Columns after feature engineering | 16 |
+| Duplicate rows | 0 |
+| Duplicate complaint IDs | 0 |
+| Missing values after treatment | 0 |
+| Negative response-day values | 0 |
+
+### EDA Areas
+
+The notebook explores and visualizes:
+
+- Complaint volume by financial product.
+- Most frequently reported issues and sub-issues.
+- Complaint volume by company and state.
+- Submission channels.
+- Company response categories by product.
+- Timely versus untimely responses.
+- Response-time patterns.
+- Complaint volume trends over time.
+- Missing-value distribution.
+
+## Machine Learning Approach
+
+### Features
+
+The model uses 11 features available from the complaint record:
+
+**Categorical features**
+- `product`
+- `sub_product`
+- `issue`
+- `sub_issue`
+- `company`
+- `state`
+- `tags`
+- `submitted_via`
+
+**Numerical features**
+- `year`
+- `month`
+- `weekday_num`
+
+### Leakage Prevention and Data Splitting
+
+The notebook excludes fields that would reveal the outcome or would not be available when a complaint is submitted. These include the company response, company public response, timely-response indicator, complaint ID, and `response_days`.
+
+The data is divided using a **stratified random 80:20 train-test split**:
+
+| Split | Records |
+|---|---:|
+| Training | 31,940 |
+| Testing | 7,985 |
+| Total | 39,925 |
+
+A fixed random state is used for reproducibility. Rare categorical values are grouped using category frequencies learned from the training data.
+
+> **Evaluation note:** This is a stratified random split, not a chronological or time-based split. The reported test metrics should not be described as time-based validation.
+
+### Class Imbalance
+
+The Relief class represents 23.36% of the modelling data. The notebook uses class-weighting strategies and imbalance-aware evaluation metrics to reduce reliance on accuracy alone.
+
+### Algorithms
+
+Four classification models are trained and compared:
+
+| Model | Purpose |
 |---|---|
-| **Industry Selection** | US consumer credit cards (retail banking and consumer lending) |
-| **Problem Identification** | Broad issue labels do not explain root causes or outcome consistency |
-| **Dataset Collection** | CFPB Consumer Complaint Database CSV |
-| **Data Cleaning** | Duplicate and missing value checks, column name standardization, text and state cleaning, complaint ID validation, handling of missing values |
-| **Data Transformation** | Date and numeric conversion, creation of `response_days` (date sent to company minus date received), negative value check |
-| **Data Analysis** | Complaint counts by company, issue, sub-issue, product and state; response time comparison across products |
-| **Data Visualization** | Charts listed in the next section |
-| **Insights** | See [Key Insights](#-key-insights) |
-| **Recommendations** | See [Recommendations](#-recommendations) |
+| Logistic Regression | Interpretable linear classification baseline |
+| Random Forest | Ensemble of decision trees for non-linear patterns |
+| HistGradientBoosting | Gradient-boosted tree model |
+| XGBoost | Gradient-boosting implementation |
 
----
+### Model Selection
 
-## 📊 Data Analysis & Visualization
+The final model is selected using **5-fold cross-validated PR-AUC on the training data**. The test set is reserved for final performance reporting. PR-AUC is emphasized because the Relief class is the minority class.
 
-The following analysis and visualizations were performed in the notebook:
+## Model Evaluation
 
-> Click a visualization name to view the image.
+The following results are from the notebook run represented in this repository.
 
-<details>
-<summary><b>📉 Missing Value Analysis</b></summary>
-<br>
+### Test Set Performance
 
-<img src="Visualizations/Missing%20Value%20Analysis.png" alt="Missing Value Analysis" width="800">
+| Model | Accuracy | Precision | Recall | F1-Score | ROC-AUC | PR-AUC |
+|---|---:|---:|---:|---:|---:|---:|
+| Logistic Regression | 0.7760 | 0.5141 | 0.7405 | 0.6069 | 0.8504 | 0.6960 |
+| Random Forest | **0.7956** | **0.5472** | 0.7244 | **0.6234** | 0.8555 | 0.7090 |
+| HistGradientBoosting | 0.7821 | 0.5230 | **0.7619** | 0.6203 | **0.8576** | 0.7113 |
+| XGBoost | 0.7877 | 0.5329 | 0.7373 | 0.6187 | 0.8570 | 0.7105 |
 
-</details>
+### Selected Model: XGBoost
 
-<details>
-<summary><b>🏢 Top Companies by Complaint Volume</b></summary>
-<br>
+XGBoost was selected because it achieved the highest **5-fold cross-validated PR-AUC on the training set (0.6995)** among the evaluated models.
 
-<img src="Visualizations/Top%20Companies%20by%20Complaint%20Volume.png" alt="Top Companies by Complaint Volume" width="800">
+Its held-out test results were:
 
-</details>
+| Metric | Score |
+|---|---:|
+| Test Accuracy | 0.7877 |
+| Precision | 0.5329 |
+| Recall | 0.7373 |
+| F1-Score | 0.6187 |
+| ROC-AUC | 0.8570 |
+| PR-AUC | 0.7105 |
 
-<details>
-<summary><b>⚠️ Top Complaint Issues</b></summary>
-<br>
+**Interpretation:** The selected model provides a useful baseline for estimating relief probability from structured complaint attributes. Random Forest achieved the highest test accuracy and F1-score, while HistGradientBoosting achieved the highest test recall, ROC-AUC, and PR-AUC. XGBoost was selected based on the separate cross-validation criterion, not because it led every test metric.
 
-<img src="Visualizations/Top%20Complaint%20Issues.png" alt="Top Complaint Issues" width="800">
+The notebook also generates classification reports, confusion matrices, ROC curves, Precision-Recall curves, and metric comparison plots.
 
-</details>
+## Exploratory Theme Discovery
 
-<details>
-<summary><b>🔎 Top Complaint Sub-Issues</b></summary>
-<br>
+The notebook applies TF-IDF and K-Means to the combined `Issue` and `Sub-issue` labels.
 
-<img src="Visualizations/Top%20Complaint%20Sub-Issues.png" alt="Top Complaint Sub-Issues" width="800">
+Process:
 
-</details>
+1. Groups records by unique Issue/Sub-issue combinations.
+2. Calculates complaint counts and relief rates for each combination.
+3. Converts the combined labels into TF-IDF vectors using unigrams and bigrams.
+4. Evaluates candidate cluster counts using silhouette scores.
+5. Fits K-Means with complaint counts as sample weights.
+6. Summarizes the resulting exploratory themes.
 
-<details>
-<summary><b>💳 Top Financial Products by Complaint Volume</b></summary>
-<br>
+### Theme Discovery Results
 
-<img src="Visualizations/Top%20Financial%20Products%20by%20Complaint%20Volume.png" alt="Top Financial Products by Complaint Volume" width="800">
+The notebook identified 3 clusters from 252 unique Issue/Sub-issue combinations.
 
-</details>
+| Exploratory theme | Complaints | Relief rate |
+|---|---:|---:|
+| account / problem / managing | 26,184 | 19.57% |
+| debt / owed debt / debt owed | 9,069 | 33.33% |
+| threatened / credit damaged / damaged | 4,672 | 25.21% |
 
-<details>
-<summary><b>🗺️ Top States by Complaint Volume</b></summary>
-<br>
+These labels are generated from the top TF-IDF terms in each cluster. They are descriptive cluster labels, not manually verified root causes. Since the source dataset does not provide free-text narratives in this notebook workflow, this analysis should be interpreted as exploratory grouping of structured issue labels.
 
-<img src="Visualizations/Top%20States%20by%20Complaint%20Volume.png" alt="Top States by Complaint Volume" width="800">
+## Explainability
 
-</details>
+SHAP is used to examine how input features contribute to the model's predicted relief probabilities. The notebook reports the company feature as the top feature by the summarized SHAP impact in its run.
 
----
+SHAP describes model behaviour and feature associations. It does not prove that a feature causes a relief outcome or explain the actual circumstances behind an individual complaint.
 
-## 🔍 Key Insights
+## How to Run
 
-*Add the insights from your notebook output here, using only real numbers. Suggested format:*
+### 1. Clone the repository
 
-- Dataset size after cleaning: `___` rows and `___` columns
-- Columns with the most missing values: `___`
-- Company with the highest complaint volume: `___` (`___` complaints)
-- Most frequent issue: `___`
-- Most frequent sub-issue: `___`
-- Product with the highest complaint volume: `___`
-- State with the highest complaint volume: `___`
-- Product with the longest average response time: `___` (`___` days)
+```bash
+git clone <YOUR_GITHUB_REPOSITORY_URL>
+cd FinGrievance-Intelligence
+```
 
----
+Replace the placeholder with the actual GitHub repository URL.
 
-## ✅ Recommendations
+### 2. Create and activate a virtual environment
 
-*Write 3–5 short recommendations based only on the insights above. Suggested format:*
+**Windows**
 
-1. Based on `[insight]`, issuers should `[action]`.
-2. Based on `[insight]`, regulators or analysts should `[action]`.
-3. Based on `[insight]`, the next analysis step should be `[action]`.
+```bash
+python -m venv .venv
+.venv\Scripts\activate
+```
 
----
+**macOS / Linux**
 
-## Visualization Screenshots
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
 
-> Click a visualization name to view the image.
+### 3. Install dependencies
 
-<details>
-<summary><b>📉 Missing Value Analysis</b></summary>
-<br>
+```bash
+pip install numpy pandas matplotlib seaborn scikit-learn jupyter joblib shap xgboost
+```
 
-<img src="https://github.com/Siva-6030/Consumer-Financial-Complaints/blob/main/Visualizations/Missing%20Value%20Analysis.png?raw=true" alt="Missing Value Analysis" width="800">
+### 4. Download the dataset
 
-</details>
+Download the CFPB complaint dataset from the [official CSV ZIP link](https://files.consumerfinance.gov/ccdb/complaints.csv.zip), extract it, and place the CSV in the project's dataset directory.
 
-<details>
-<summary><b>🏢 Top Companies by Complaint Volume</b></summary>
-<br>
+### 5. Update the dataset path
 
-<img src="https://github.com/Siva-6030/Consumer-Financial-Complaints/blob/main/Visualizations/Top%20Companies%20by%20Complaint%20Volume.png?raw=true" alt="Top Companies by Complaint Volume" width="800">
+The uploaded notebook currently contains a machine-specific Windows file path. Update the `pd.read_csv(...)` path in the data-loading cell to point to the CSV location on your computer.
 
-</details>
+For example:
 
-<details>
-<summary><b>⚠️ Top Complaint Issues</b></summary>
-<br>
+```python
+data = pd.read_csv(
+    "Dataset/Consumer Financial Complaints.csv",
+    dtype={"ZIP code": str}
+)
+```
 
-<img src="https://github.com/Siva-6030/Consumer-Financial-Complaints/blob/main/Visualizations/Top%20Complaint%20Issues.png?raw=true" alt="Top Complaint Issues" width="800">
+Make sure the filename matches the CSV you downloaded.
 
-</details>
+### 6. Launch Jupyter Notebook
 
-<details>
-<summary><b>🔎 Top Complaint Sub-Issues</b></summary>
-<br>
+```bash
+jupyter notebook
+```
 
-<img src="https://github.com/Siva-6030/Consumer-Financial-Complaints/blob/main/Visualizations/Top%20Complaint%20Sub-Issues.png?raw=true" alt="Top Complaint Sub-Issues" width="800">
+Open the notebooks in the `notebooks/` directory and run the cells in sequence, starting with `01_Data_Understanding.ipynb`. The consolidated notebook is `07_Consumer_Financial_Complaints.ipynb`.
 
-</details>
+The project also contains a modular Python implementation under `src/` and a `main.py` entry point. Run `python main.py` only after confirming that the script's configured dataset and output paths match your local folder structure.
 
-<details>
-<summary><b>💳 Top Financial Products by Complaint Volume</b></summary>
-<br>
+> Output locations depend on the paths configured in the scripts and notebooks. Keep generated files in the appropriate `results/` or `Model_Outputs/` directory.
 
-<img src="https://github.com/Siva-6030/Consumer-Financial-Complaints/blob/main/Visualizations/Top%20Financial%20Products%20by%20Complaint%20Volume.png?raw=true" alt="Top Financial Products by Complaint Volume" width="800">
+## Repository Structure
 
-</details>
-
-<details>
-<summary><b>🗺️ Top States by Complaint Volume</b></summary>
-<br>
-
-<img src="https://github.com/Siva-6030/Consumer-Financial-Complaints/blob/main/Visualizations/Top%20States%20by%20Complaint%20Volume.png?raw=true" alt="Top States by Complaint Volume" width="800">
-
-</details>
----
-
-## 📁 Project Folder Structure
+The repository is organized into separate notebooks for each stage of the machine learning workflow, reusable Python modules, execution scripts, datasets, visualizations, and generated outputs.
 
 ```text
 FinGrievance-Intelligence/
 │
-├── README.md
+├── dataset/
+│   ├── raw/
+│   └── cleaned/
 │
-├── Dataset/
-│   ├── complaints.csv                              # Raw CFPB dataset (replace with actual file name)
-│   └── cleaned_complaints.csv                      # Cleaned dataset (replace with actual file name)
+├── notebooks/
+│   ├── 01_Data_Understanding.ipynb
+│   ├── 02_Data_Preprocessing.ipynb
+│   ├── 03_EDA.ipynb
+│   ├── 04_Feature_Engineering.ipynb
+│   ├── 05_Model_Training.ipynb
+│   ├── 06_Model_Evaluation.ipynb
+│   └── 07_Consumer_Financial_Complaints.ipynb
 │
-├── Notebook/
-│   └── Consumer_Financial_Complaints.ipynb
+├── visualizations/
 │
-└── Visualizations/
-    ├── missing_value_analysis.png
-    ├── top_companies.png
-    ├── top_issues.png
-    ├── top_sub_issues.png
-    ├── top_products.png
-    └── top_states.png
+├── results/
+│   └── predictions/
+│
+├── Model_Outputs/
+│
+├── src/
+│   ├── data_preprocessing.py
+│   ├── feature_engineering.py
+│   ├── model_training.py
+│   └── model_evaluation.py
+│
+├── main.py
+├── requirements.txt
+├── .gitignore
+└── README.md
 ```
 
-> If the raw CSV is too large for GitHub (over 100 MB), do not upload it. Keep only the download link in the Dataset section.
+### Directory and File Descriptions
 
----
-
-## 🚀 Future Scope
-
-- Filter to credit card complaints with narratives and preprocess text
-- Embedding-based topic modeling and trend tracking
-- Resolution outcome (relief) prediction with a time-based split
-- Company-level Relief Gap Score
-- SHAP explainability and dashboard
-
----
-
-## 👤 Author
-
-| | |
+| Path | Purpose |
 |---|---|
-| **Name** | Sivasuriyan Velmurugan |
-| **Student ID** | AF05312120 |
-| **Organization** | Anudip Foundation |
-| **Course** | AIML |
-| **Batch Code** | ANPD7444 |
+| `dataset/raw/` | Original downloaded CFPB dataset |
+| `dataset/cleaned/` | Cleaned and processed dataset files |
+| `notebooks/` | Seven notebooks covering the project workflow |
+| `visualizations/` | Exported EDA charts, model plots, and other figures |
+| `results/predictions/` | Prediction outputs and related result files |
+| `Model_Outputs/` | Trained model artifacts, evaluation summaries, and generated analysis files |
+| `src/data_preprocessing.py` | Reusable data cleaning and preprocessing functions |
+| `src/feature_engineering.py` | Feature creation and transformation functions |
+| `src/model_training.py` | Model training and selection logic |
+| `src/model_evaluation.py` | Model evaluation and comparison functions |
+| `main.py` | Main entry point for running the Python workflow |
+| `requirements.txt` | Python package dependencies |
+| `.gitignore` | Files and folders excluded from version control |
+
+**Notebook sequence:** The six numbered stage notebooks document data understanding, preprocessing, EDA, feature engineering, model training, and model evaluation. The consolidated `07_Consumer_Financial_Complaints.ipynb` notebook brings the project workflow together.
+
+**Note:** Keep the folder and file names in this section synchronized with the actual GitHub repository. Include only output files that are generated by your implementation. Do not commit virtual environments, credentials, private data, or unnecessarily large raw datasets. If the raw dataset is not committed, retain the official download instructions in the Dataset section.
+
+## Limitations and Considerations
+
+- The current workflow uses structured CFPB complaint fields; it does not process free-text complaint narratives.
+- TF-IDF and K-Means group Issue/Sub-issue labels into exploratory themes. The clusters are not verified causal explanations.
+- The train-test split is stratified and random, not time-based. Performance on future complaint periods may differ.
+- The target represents the recorded company response category, not a complete measure of consumer satisfaction or whether the underlying issue was resolved fairly.
+- The dataset is imbalanced, and model precision/recall should be considered alongside accuracy.
+- SHAP values describe model associations, not causality.
+- Results may change when the CFPB dataset is refreshed or the notebook is rerun with different data or library versions.
+- A predicted probability is a model estimate, not a guarantee of the outcome of a real complaint.
+
+## Future Enhancements
+
+- Restrict analysis to a clearly defined product segment, such as credit-card complaints, when required by the use case.
+- Incorporate and analyze complaint narratives where available and permitted.
+- Evaluate chronological train-validation-test splits to measure performance on later complaints.
+- Improve theme discovery and validate clusters with domain knowledge.
+- Tune classification thresholds based on the operational cost of false positives and false negatives.
+- Add calibration analysis and more robust model monitoring.
+- Develop a dashboard for company, product, issue, trend, and model insights.
+- Investigate a carefully defined company-level outcome comparison, with suitable controls and uncertainty estimates.
+- Package the prediction workflow into a reusable application or API.
+
+## Author
+
+**Sivasuriyan Velmurugan**
+
+- **Organization:** Anudip Foundation
+- **Program:** Artificial Intelligence and Machine Learning (AIML)
+- **Batch Code:** ANPD7444
 
 ---
 
-⭐ If you find this project useful, consider starring the repository.
+If you find this project useful, consider giving the repository a ⭐ on GitHub.
