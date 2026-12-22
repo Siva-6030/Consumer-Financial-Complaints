@@ -452,7 +452,6 @@ FinGrievance-Intelligence/
 │   └── model_evaluation.py
 │
 ├── main.py
-├── requirements.txt
 ├── .gitignore
 └── README.md
 ```
